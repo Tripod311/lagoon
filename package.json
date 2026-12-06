@@ -8,13 +8,28 @@
   "license": "MIT",
   "author": "Tripod ind.tripod@gmail.com",
   "type": "module",
-  "main": "dist/lagoon.js",
-  "types": "dist/lagoon.d.ts",
   "exports": {
     ".": {
-      "node": "./dist/index.node.js",
-      "browser": "./dist/index.browser.js",
-      "default": "./dist/index.browser.js"
+      "node": {
+        "types": "./dist/index.node.d.ts",
+        "import": "./dist/index.node.js"
+      },
+      "browser": {
+        "types": "./dist/index.browser.d.ts",
+        "import": "./dist/index.browser.js"
+      },
+      "default": {
+        "types": "./dist/index.browser.d.ts",
+        "import": "./dist/index.browser.js"
+      }
+    },
+    "./node": {
+      "types": "./dist/index.node.d.ts",
+      "import": "./dist/index.node.js"
+    },
+    "./browser": {
+      "types": "./dist/index.browser.d.ts",
+      "import": "./dist/index.browser.js"
     }
   },
   "files": [

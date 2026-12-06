@@ -1,4 +1,8 @@
-import { Lagoon } from './wasm_node/lagoon_isolate.js';
+import { createRequire } from 'node:module';
+import type * as WasmTypes from './wasm_node/lagoon_isolate.js';
+
+const require = createRequire(import.meta.url);
+const { Lagoon } = require('./wasm_node/lagoon_isolate.js') as typeof WasmTypes;
 
 export function createIsolate(
 	max_stack_kb: number,
