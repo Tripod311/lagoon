@@ -21,18 +21,47 @@ Each script execution runs in a disposable, isolated QuickJS instance. Communica
 npm install @tripod311/lagoon
 ```
 
+Lagoon provides dedicated entry points for browser and Node.js environments:
+
+* **Browser / Bundlers:** `@tripod311/lagoon/browser`
+* **Node.js:** `@tripod311/lagoon/node`
+
 ---
 
 ## Quick Start
 
+### Browser
+
 ```ts
-import Lagoon from "@tripod311/lagoon";
+import { createLagoon } from "@tripod311/lagoon/browser";
 
 async function runUnsafe() {
-  // Load and initialize the WebAssembly module once
-  await Lagoon.initialize();
+  const isolate = await createLagoon();
 
-  const isolate = new Lagoon();
+  const script = `
+    const base = KV.get("__args").baseValue;
+    KV.set("diffValue", base + 1);
+  `;
+
+  await isolate.execute(script, {
+    baseValue: 1,
+  });
+
+  // Output: 2
+  console.log(isolate.state.get("diffValue"));
+}
+
+runUnsafe();
+```
+
+### Node.js
+
+```ts
+import { createLagoon } from "@tripod311/lagoon/node";
+
+async function runUnsafe() {
+  // node function is synchronous
+  const isolate = createLagoon();
 
   const script = `
     const base = KV.get("__args").baseValue;
@@ -54,32 +83,20 @@ runUnsafe();
 
 ## API Reference
 
-### `Lagoon`
-
-The main orchestrator class that manages sandbox execution, resource limits, state synchronization, and RPC listeners.
-
-#### `Lagoon.initialize()`
+### `createLagoon(...)`
 
 ```ts
-await Lagoon.initialize(): Promise<void>
-```
-
-Asynchronously loads and compiles the underlying QuickJS WASM module. Must be called once before instantiating `Lagoon`.
-
-#### `new Lagoon(...)`
-
-```ts
-new Lagoon(
+await createLagoon(
   task_default_timeout: number = 10_000,
   max_stack_kb: number = 256,
   memory_limit_kb: number = 8192,
   max_ticks: number = 5_000,
   beforeEach: string = "",
   afterEach: string = ""
-)
+): Promise<Lagoon>
 ```
 
-Creates a new sandbox manager with custom resource constraints. The default settings are tuned for lightweight logic and scripting tasks without heavy file parsing.
+Initializes the underlying QuickJS WASM module (if not already loaded) and creates a new sandbox manager with custom resource constraints. The default settings are tuned for lightweight logic and scripting tasks without heavy file parsing.
 
 | **Parameter** | **Type** | **Default** | **Description** |
 |---|---|---|---|
@@ -89,6 +106,12 @@ Creates a new sandbox manager with custom resource constraints. The default sett
 | `max_ticks` | `number` | `5_000` | Maximum VM instruction ticks allowed before interrupting execution (prevents infinite loops). Scale proportionally to task complexity. |
 | `beforeEach` | `string` | `""` | JS snippet injected and executed *before* every task. Useful for exposing custom helper APIs inside the sandbox. |
 | `afterEach` | `string` | `""` | JS snippet injected and executed *after* every task. |
+
+---
+
+### `Lagoon`
+
+The main orchestrator instance returned by `createLagoon()` that manages sandbox execution, resource limits, state synchronization, and RPC listeners.
 
 #### `lagoon.execute(script, args, timeout?)`
 

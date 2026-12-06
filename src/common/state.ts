@@ -70,4 +70,8 @@ export default class State {
 			this.set(key, diff[key]);
 		}
 	}
+
+	clear () {
+		this.value = {};
+	}
 }

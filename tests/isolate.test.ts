@@ -1,13 +1,9 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import Lagoon from '../src/lagoon.ts';
+import { createLagoon } from '../src/index.node.ts';
 
 describe('Isolate tests', () => {
-	beforeAll(async () => {
-		await Lagoon.initialize();
-	});
-
 	it('Sync function test', async () => {
-		const isolate = new Lagoon();
+		const isolate = createLagoon();
 
 		const script = `
 			KV.set("diffValue", KV.get("__args").baseValue + 1);
@@ -25,7 +21,7 @@ describe('Isolate tests', () => {
 			return "pong";
 		};
 
-		const isolate = new Lagoon();
+		const isolate = createLagoon();
 		isolate.setShipListener("ping", pingListener);
 
 		const script = `
@@ -39,7 +35,7 @@ describe('Isolate tests', () => {
 	});
 
 	it('Complex objects and state diff isolation', async () => {
-		const isolate = new Lagoon();
+		const isolate = createLagoon();
 		// Предположим, начальное состояние можно задать до execute
 		isolate.state.set("untouched", "initial");
 		isolate.state.set("toUpdate", { count: 1 });
@@ -58,7 +54,7 @@ describe('Isolate tests', () => {
 	});
 
 	it('Multiple sequential and parallel Ship calls', async () => {
-		const isolate = new Lagoon();
+		const isolate = createLagoon();
 
 		isolate.setShipListener("add", async (payload: { a: number; b: number }) => {
 			return payload.a + payload.b;
@@ -83,7 +79,7 @@ describe('Isolate tests', () => {
 	});
 
 	it('Ship rejection handling inside script (try/catch)', async () => {
-		const isolate = new Lagoon();
+		const isolate = createLagoon();
 
 		isolate.setShipListener("failingMethod", async () => {
 			throw new Error("Database connection failed");
@@ -106,7 +102,7 @@ describe('Isolate tests', () => {
 	});
 
 	it('Unhandled synchronous error rejects execute()', async () => {
-		const isolate = new Lagoon();
+		const isolate = createLagoon();
 
 		const script = `
 			KV.set("beforeError", true);
@@ -124,7 +120,7 @@ describe('Isolate tests', () => {
 	});
 
 	it('Unhandled async error rejects execute()', async () => {
-		const isolate = new Lagoon();
+		const isolate = createLagoon();
 
 		isolate.setShipListener("step", async () => "ok");
 
@@ -145,7 +141,7 @@ describe('Isolate tests', () => {
 	});
 
 	it('Syntax error in script rejects execute()', async () => {
-		const isolate = new Lagoon();
+		const isolate = createLagoon();
 
 		const brokenScript = `
 			const a = { unclosed: [1, 2;
@@ -155,7 +151,7 @@ describe('Isolate tests', () => {
 	});
 
 	it('Infinite loop protection via max_ticks', async () => {
-		const isolate = new Lagoon(
+		const isolate = createLagoon(
 			10_000,
 			256,
 			8192,
@@ -170,7 +166,7 @@ describe('Isolate tests', () => {
 	});
 
 	it('Memory limit protection', async () => {
-		const isolate = new Lagoon(
+		const isolate = createLagoon(
 			10_000,
 			256,
 			1024,
@@ -188,8 +184,8 @@ describe('Isolate tests', () => {
 	});
 
 	it('Multiple isolates run independently without leaking globals', async () => {
-		const isolate1 = new Lagoon();
-		const isolate2 = new Lagoon();
+		const isolate1 = createLagoon();
+		const isolate2 = createLagoon();
 
 		await isolate1.execute(`
 			globalThis.leakedVar = "secret";

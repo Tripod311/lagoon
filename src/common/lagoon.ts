@@ -1,4 +1,3 @@
-import { ensureIsolateInit, LagoonIsolate } from "./wasm_wrapper.js";
 import State from "./state.js";
 
 type ShipListener = (payload: any) => Promise<void> | void;
@@ -12,13 +11,16 @@ interface Task {
 
 function wrapAsync(beforeEach: string, afterEach: string, code: string) {
 	return `(async () => {
+			${beforeEach}
 			${code}
+			${afterEach}
 		})()
 		.then(() => __onDone())
 		.catch((err) => __onError(err?.stack || String(err)));`;
 }
 
 export default class Lagoon {
+	private createIsolate: CreateIsolateFunction;
 	public state: State;
 	protected shipListeners: Record<string, ShipListener> = {};
 	protected beforeEach: string;
@@ -29,6 +31,7 @@ export default class Lagoon {
 	protected task_default_timeout: number;
 
 	constructor (
+		createIsolate: CreateIsolateFunction,
 		task_default_timeout: number = 10_000,
 		max_stack_kb: number = 256,
 		memory_limit_kb: number = 8192,
@@ -36,6 +39,7 @@ export default class Lagoon {
 		beforeEach: string = "",
 		afterEach: string = ""
 	) {
+		this.createIsolate = createIsolate;
 		this.task_default_timeout = task_default_timeout;
 		this.max_stack_kb = max_stack_kb;
 		this.memory_limit_kb = memory_limit_kb;
@@ -142,7 +146,7 @@ export default class Lagoon {
 			}
 		};
 
-		isolate = new LagoonIsolate(
+		isolate = this.createIsolate(
 			this.max_stack_kb,
 			this.memory_limit_kb,
 			this.max_ticks,
@@ -163,9 +167,5 @@ export default class Lagoon {
 		} catch (err: any) {
 			errFunction(err?.message ?? String(err));
 		}
-	}
-
-	static async initialize () {
-		return await ensureIsolateInit();
 	}
 }
