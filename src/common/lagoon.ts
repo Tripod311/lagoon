@@ -1,12 +1,13 @@
 import State from "./state.js";
 
-type ShipListener = (payload: any) => Promise<void> | void;
+type ShipListener = (payload: any, metadata?: any) => Promise<void> | void;
 interface Task {
 	code: string;
 	args: Record<string, any>;
 	timeout: number;
 	promiseResolve: () => void,
-	promiseReject: (err: any) => void
+	promiseReject: (err: any) => void,
+	metadata?: any
 }
 
 function wrapAsync(beforeEach: string, afterEach: string, code: string) {
@@ -50,11 +51,12 @@ export default class Lagoon {
 		this.state = new State();
 	}
 
-	async execute (code: string, args: Record<string, any>, timeout?: number): Promise<void> {
+	async execute (code: string, args: Record<string, any>, timeout?: number, metadata?: any): Promise<void> {
 		const task: Record<string, any> = {
 			code: wrapAsync(this.beforeEach, this.afterEach, code),
 			args: args,
-			timeout: timeout ?? this.task_default_timeout
+			timeout: timeout ?? this.task_default_timeout,
+			metadata
 		};
 
 		const pr = new Promise<any>((resolve, reject) => {
@@ -75,10 +77,10 @@ export default class Lagoon {
 		}
 	}
 
-	async ship (method: string, payload: any): Promise<any> {
+	async ship (method: string, payload: any, metadata?: any): Promise<any> {
 		if (this.shipListeners[method] === undefined) throw new Error(`No listener for ship ${method}`);
 
-		return await this.shipListeners[method](payload);
+		return await this.shipListeners[method](payload, metadata);
 	}
 
 	private runTask(task: Task) {
@@ -126,8 +128,8 @@ export default class Lagoon {
 
 		const shipHandle = async (reqId: number, method: string, payload: string) => {
 			try {
-				const response = await this.ship(method, JSON.parse(payload));
-				// Если таймаут уже сработал и isolate освобождён — не вызываем resolve!
+				const response = await this.ship(method, JSON.parse(payload), task.metadata);
+
 				if (isFinished) return;
 
 				queueMicrotask(() => {

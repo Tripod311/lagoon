@@ -113,13 +113,14 @@ Initializes the underlying QuickJS WASM module (if not already loaded) and creat
 
 The main orchestrator instance returned by `createLagoon()` that manages sandbox execution, resource limits, state synchronization, and RPC listeners.
 
-#### `lagoon.execute(script, args, timeout?)`
+#### `lagoon.execute(script, args, timeout?, metadata?)`
 
 ```ts
 lagoon.execute(
   script: string,
   args: Record<string, any>,
-  timeout?: number
+  timeout?: number,
+  metadata?: any
 ): Promise<void>
 ```
 
@@ -128,6 +129,7 @@ Executes a script inside a fresh QuickJS isolate.
 * Resolves when the script completes successfully and state diffs are committed.
 * Rejects if the script throws an error, exceeds memory/stack/tick limits, or hits the timeout (`TIMED_OUT`).
 * `args` are automatically injected into the sandbox and accessible via `KV.get("__args")`.
+* `metadata` is an optional host-side context value (e.g., a task ID, user session, or entity reference) attached to this specific execution. It is **not** exposed to the sandbox script, and is passed directly as the second argument to `Ship` listeners triggered during the run.
 * Direct return values are not passed back; retrieve outputs via `lagoon.state` or stream them via `Ship`.
 
 #### `lagoon.setShipListener(method, listener)`
@@ -135,16 +137,33 @@ Executes a script inside a fresh QuickJS isolate.
 ```ts
 lagoon.setShipListener(
   method: string,
-  listener: (payload: any) => Promise<any> | any
+  listener: (payload: any, metadata?: any) => Promise<any> | any
 ): void
 ```
 
 Registers a host-side handler for async RPC requests sent from the sandbox via `Ship.send()`. Use this to expose controlled capabilities (e.g., database queries, network requests, game world actions) to untrusted scripts.
 
+When multiple scripts run concurrently on the same `Lagoon` instance, use `metadata` to identify which execution initiated the RPC call.
+
+**Host setup:**
+
+```ts
+lagoon.setShipListener("fetchUserData", async (payload, metadata) => {
+  console.log(`Request from task ${metadata.taskId} for user ${payload.id}`);
+  return { name: "Alice" };
+});
+
+// Run concurrent tasks with distinct execution metadata
+await Promise.all([
+  lagoon.execute(scriptA, { id: 1 }, undefined, { taskId: "task-1" }),
+  lagoon.execute(scriptB, { id: 2 }, undefined, { taskId: "task-2" }),
+]);
+```
+
 **Inside the sandbox:**
 
 ```js
-const response = await Ship.send("myMethod", { id: 42 });
+const response = await Ship.send("fetchUserData", { id: 42 });
 // Process response...
 ```
 
@@ -221,6 +240,7 @@ Returns a plain object snapshot of the current state.
 ## Best Practices & Caveats
 
 * **Avoid storing large payloads in `KV`:** `KV` is designed for lightweight state and configuration flags, not bulk data transfer. When passing large datasets into or out of the sandbox, use `Ship` and stream data in batches.
+* **Isolate host context with `metadata`:** Never pass sensitive host identifiers (like internal task IDs or auth tokens) through `args` if the untrusted script does not need them. Pass them via the `metadata` parameter in `lagoon.execute()` instead so they remain on the host side and are safely routed to your `Ship` listeners.
 * **Concurrent state mutations:** Because each isolate operates on a point-in-time snapshot and merges its diff upon completion, running multiple concurrent tasks while mutating the same keys from the host process can lead to race conditions (last-write-wins behavior). Synchronization and conflict resolution for concurrent tasks are left to the host application.
 
 ---
